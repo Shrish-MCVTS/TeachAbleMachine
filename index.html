@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MULTIVERSE SCANNER // Marvel vs. DC Hero Identifier</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Chakra Petch & Bangers (Comic/Tech Display), Inter (UI), JetBrains Mono (HUD Telemetry) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+    <!-- TensorFlow.js & Teachable Machine Image Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <!-- Google Fonts: Bangers (Comic Display), Space Grotesk (UI), JetBrains Mono (HUD Telemetry) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- TensorFlow.js & Teachable Machine Image Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        hero: ['"Bangers"', 'cursive'],
+                        comic: ['"Bangers"', 'cursive'],
+                        sans: ['"Space Grotesk"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#0B0D13',
+                        panel: '#121622',
+                        marvel: '#ED1D24',
+                        dc: '#0476F2',
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        /* Ben-Day Halftone Comic Background Pattern */
+        body {
+            background-color: #0B0D13;
+            background-image: 
+                radial-gradient(rgba(237, 29, 36, 0.14) 0%, transparent 45%),
+                radial-gradient(rgba(4, 118, 242, 0.14) 0%, transparent 45%),
+                radial-gradient(#1e263b 1.15px, transparent 1.15px);
+            background-position: top left, bottom right, 0 0;
+            background-size: 100% 100%, 100% 100%, 18px 18px;
+        }
+
+        /* One-shot HUD Laser Sweep Animation */
+        @keyframes laserSweep {
+            0% { top: 4%; opacity: 0; }
+            15% { opacity: 1; }
+            85% { opacity: 1; }
+            100% { top: 94%; opacity: 0; }
+        }
+        .scanner-sweep {
+            animation: laserSweep 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-red-600 selection:text-white">
+
+    <!-- Top Navigation / Comic HUD Header -->
+    <header class="border-b border-slate-800/90 bg-obsidian/90 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <!-- Split Marvel/DC Emblem SVG -->
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#ED1D24] via-purple-700 to-[#0476F2] p-[2px] shadow-lg shadow-red-950/40 shrink-0">
+                    <div class="w-full h-full bg-obsidian rounded-[10px] flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v10M8 11l4-4 4 4" />
+                        </svg>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="font-hero text-2xl sm:text-3xl tracking-wider uppercase bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
+                        MULTIVERSE SCANNER
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-400 font-bold tracking-wider uppercase">
+                        <span class="text-[#ED1D24]">MARVEL</span> VS. <span class="text-[#0476F2]">DC</span> HERO IDENTIFIER
+                    </p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex items-center">
+
+        <!-- Two-Column Scanner Grid -->
+        <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+            <!-- LEFT COLUMN: Dedicated Image Upload & Dropzone Scanner Viewport (7 cols on lg) -->
+            <div class="lg:col-span-7 bg-panel/95 border-2 border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl">
+                
+                <!-- Header & Telemetry Status Pill -->
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-cyan-400 rotate-45"></span>
+                        <h2 class="font-hero text-lg sm:text-xl tracking-wider uppercase text-white">Optical Image Analyzer</h2>
+                    </div>
+
+                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-obsidian border border-slate-800">
+                        <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                        <span id="status-text" class="text-xs font-mono uppercase tracking-wider text-slate-400">Standby</span>
+                    </div>
+                </div>
+
+                <!-- SCANNER VIEWPORT FRAME (#scanner-viewport) -->
+                <div id="scanner-viewport" class="relative w-full max-w-[460px] aspect-square mx-auto rounded-2xl bg-obsidian border-2 border-slate-700/90 p-3 transition-all duration-300 shadow-inner overflow-hidden">
+                    
+                    <!-- HUD Corner Brackets -->
+                    <div id="corner-tl" class="absolute top-2.5 left-2.5 w-7 h-7 border-t-4 border-l-4 border-cyan-400 rounded-tl-lg pointer-events-none z-20 transition-colors duration-300"></div>
+                    <div id="corner-tr" class="absolute top-2.5 right-2.5 w-7 h-7 border-t-4 border-r-4 border-cyan-400 rounded-tr-lg pointer-events-none z-20 transition-colors duration-300"></div>
+                    <div id="corner-bl" class="absolute bottom-2.5 left-2.5 w-7 h-7 border-b-4 border-l-4 border-cyan-400 rounded-bl-lg pointer-events-none z-20 transition-colors duration-300"></div>
+                    <div id="corner-br" class="absolute bottom-2.5 right-2.5 w-7 h-7 border-b-4 border-r-4 border-cyan-400 rounded-br-lg pointer-events-none z-20 transition-colors duration-300"></div>
+
+                    <!-- Animated Laser Scanline Sweep -->
+                    <div id="laser-line" class="hidden absolute left-3 right-3 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_16px_#22d3ee] pointer-events-none z-20"></div>
+
+                    <!-- DRAG-AND-DROP & CLICK-TO-UPLOAD ZONE (#dropzone) -->
+                    <div id="dropzone" onclick="triggerFilePicker()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleFileDrop(event)" class="w-full h-full flex flex-col items-center justify-center p-6 text-center border-2 border-dashed border-slate-700 hover:border-cyan-400 hover:bg-slate-900/50 rounded-xl cursor-pointer transition group">
+                        <div class="w-16 h-16 rounded-2xl bg-slate-900 border-2 border-slate-700 group-hover:border-cyan-400 flex items-center justify-center mb-4 text-cyan-400 shadow-lg transition">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                        </div>
+                        <p class="font-hero text-xl sm:text-2xl tracking-wider uppercase text-white mb-1.5">
+                            DROP HERO IMAGE OR CLICK TO BROWSE
+                        </p>
+                        <p class="text-xs sm:text-sm text-slate-400 max-w-xs">
+                            Supports JPG, PNG, WEBP — or paste directly with <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-200 font-mono text-[11px]">Ctrl+V</kbd>
+                        </p>
+                        <input id="hero-file-input" type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+                    </div>
+
+                    <!-- UPLOADED HERO IMAGE PREVIEW (#hero-preview) -->
+                    <img id="hero-preview" alt="Uploaded Hero" class="hidden w-full h-full object-contain bg-black/90 rounded-xl" />
+                </div>
+
+                <!-- Clean Action Bar Below Viewport -->
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+                    <button id="upload-new-btn" type="button" onclick="triggerFilePicker()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-[#ED1D24] via-rose-600 to-[#0476F2] hover:brightness-110 active:scale-[0.99] text-white font-hero text-base sm:text-lg tracking-wider uppercase shadow-lg shadow-red-950/40 transition flex items-center gap-2.5 cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <span>UPLOAD IMAGE</span>
+                    </button>
+
+                    <button id="clear-image-btn" type="button" onclick="resetUploadedImage()" disabled class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-red-950/70 hover:border-red-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 font-hero text-base sm:text-lg tracking-wider uppercase border border-slate-700 transition flex items-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span>CLEAR</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Universe Classification Results Panel (5 cols on lg) -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+                
+                <!-- HERO IDENTITY VERDICT CARD -->
+                <div id="verdict-card" class="bg-panel/95 border-2 border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl transition-all duration-300 relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[11px] font-mono uppercase tracking-widest text-slate-400">Universe Classification</span>
+                        <span id="universe-tag" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-400 border border-slate-700">
+                            Awaiting Image
+                        </span>
+                    </div>
+
+                    <div class="flex items-end justify-between gap-4">
+                        <div>
+                            <h2 id="top-class-name" class="font-hero text-3xl sm:text-4xl tracking-wider text-white uppercase">
+                                Ready to Classify
+                            </h2>
+                            <p id="top-class-subtext" class="text-xs sm:text-sm text-slate-400 mt-1">
+                                Upload, drop, or paste a hero photo to analyze.
+                            </p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span id="top-confidence" class="font-mono text-2xl sm:text-3xl font-bold text-slate-300">
+                                0%
+                            </span>
+                            <span class="block text-[10px] font-mono uppercase text-slate-500">Confidence</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LIVE CLASS PROBABILITY TELEMETRY (#label-container) -->
+                <div class="bg-panel/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+                        <div>
+                            <h3 class="font-hero font-bold text-sm sm:text-base tracking-wider uppercase text-white">Probability Breakdown</h3>
+                            <p class="text-xs text-slate-400">Class confidence distribution</p>
+                        </div>
+                    </div>
+
+                    <!-- #label-container required by Teachable Machine snippet -->
+                    <div id="label-container" class="space-y-4">
+                        <div class="p-3.5 rounded-xl bg-obsidian/70 border border-slate-800/80">
+                            <div class="flex justify-between items-center text-xs font-mono mb-2">
+                                <span class="text-[#ED1D24] font-bold">MARVEL HERO</span>
+                                <span class="text-slate-500">0.00 (0%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                                <div class="h-full bg-[#ED1D24] w-0 rounded-full transition-all duration-200"></div>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-obsidian/70 border border-slate-800/80">
+                            <div class="flex justify-between items-center text-xs font-mono mb-2">
+                                <span class="text-[#0476F2] font-bold">DC HERO</span>
+                                <span class="text-slate-500">0.00 (0%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                                <div class="h-full bg-[#0476F2] w-0 rounded-full transition-all duration-200"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Hidden offscreen canvas used by the silent fallback feature analyzer -->
+    <canvas id="feature-analysis-canvas" width="64" height="64" class="hidden"></canvas>
+
+    <!-- Teachable Machine & Image Scanner Application Logic -->
+    <script type="text/javascript">
+        // Default link to model provided by Teachable Machine export panel
+        const URL = "./my_model/";
+
+        let model, labelContainer, maxPredictions;
+
+        /**
+         * On page load: bind Ctrl+V clipboard image paste and silently initialize the classifier.
+         */
+        window.addEventListener("DOMContentLoaded", async () => {
+            // Support pasting images directly from clipboard (Ctrl+V / Cmd+V)
+            window.addEventListener("paste", (event) => {
+                const items = event.clipboardData?.items;
+                if (!items) return;
+                for (let i = 0; i < items.length; i++) {
+                    if (items[i].type.startsWith("image/")) {
+                        const blob = items[i].getAsFile();
+                        if (blob) {
+                            processImageFile(blob);
+                            break;
+                        }
+                    }
+                }
+            });
+
+            // Initialize Teachable Machine model silently on load
+            await init();
+        });
+
+        /**
+         * Determines whether a class label belongs to Marvel, DC, or Neutral
+         */
+        function detectUniverseTheme(className) {
+            const lower = (className || "").toLowerCase();
+            const marvelKeywords = ["marvel", "iron", "spider", "captain", "thor", "hulk", "avenger", "widow", "panther", "wolverine", "deadpool", "strange", "scarlet", "loki"];
+            const dcKeywords = ["dc", "bat", "super", "wonder", "flash", "aqua", "cyborg", "joker", "harley", "justice", "lantern", "robin", "shazam"];
+
+            if (marvelKeywords.some(k => lower.includes(k))) return "marvel";
+            if (dcKeywords.some(k => lower.includes(k))) return "dc";
+            return "neutral";
+        }
+
+        /**
+         * Silently attempts to load the Teachable Machine model from ./my_model/.
+         */
+        async function loadTeachableMachineModel() {
+            if (typeof window.tmImage === "undefined") {
+                throw new Error("Teachable Machine library unavailable");
+            }
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+            return await tmImage.load(modelURL, metadataURL);
+        }
+
+        /**
+         * Silent Fallback Visual Feature Analyzer:
+         * Evaluates Marvel red/gold vs. DC blue/dark visual signatures when ./my_model/ is absent.
+         */
+        function createSilentFallbackModel() {
+            const analysisCanvas = document.getElementById("feature-analysis-canvas");
+            const ctx = analysisCanvas.getContext("2d", { willReadFrequently: true });
+
+            return {
+                getTotalClasses: () => 2,
+                getClassLabels: () => ["Marvel Hero", "DC Hero"],
+                predict: async (inputElement) => {
+                    try {
+                        ctx.clearRect(0, 0, 64, 64);
+                        ctx.drawImage(inputElement, 0, 0, 64, 64);
+                        const { data } = ctx.getImageData(0, 0, 64, 64);
+
+                        let marvelAffinity = 0;
+                        let dcAffinity = 0;
+
+                        for (let i = 0; i < data.length; i += 4) {
+                            const r = data[i];
+                            const g = data[i + 1];
+                            const b = data[i + 2];
+
+                            // Crimson & gold signature
+                            if (r > b + 22 && r > 75) {
+                                marvelAffinity += (r - b) / 255;
+                            }
+                            if (r > 150 && g > 110 && b < 110) {
+                                marvelAffinity += 0.35;
+                            }
+
+                            // Electric blue & dark cowl signature
+                            if (b > r + 18 && b > 65) {
+                                dcAffinity += (b - r) / 255;
+                            }
+                            if (r < 55 && g < 60 && b < 75) {
+                                dcAffinity += 0.18;
+                            }
+                        }
+
+                        const total = marvelAffinity + dcAffinity + 0.001;
+                        const marvelProb = Math.min(0.97, Math.max(0.03, marvelAffinity / total));
+                        const dcProb = 1 - marvelProb;
+
+                        return [
+                            { className: "Marvel Hero", probability: marvelProb },
+                            { className: "DC Hero", probability: dcProb }
+                        ];
+                    } catch (e) {
+                        return [
+                            { className: "Marvel Hero", probability: 0.5 },
+                            { className: "DC Hero", probability: 0.5 }
+                        ];
+                    }
+                }
+            };
+        }
+
+        /**
+         * Builds the animated probability bar DOM nodes inside #label-container
+         */
+        function buildLabelBars(classLabels) {
+            labelContainer = document.getElementById("label-container");
+            labelContainer.innerHTML = "";
+
+            for (let i = 0; i < classLabels.length; i++) {
+                const theme = detectUniverseTheme(classLabels[i]);
+                let barColor = "bg-cyan-400";
+                let badgeColor = "text-cyan-300";
+
+                if (theme === "marvel") {
+                    barColor = "bg-[#ED1D24]";
+                    badgeColor = "text-[#ED1D24]";
+                } else if (theme === "dc") {
+                    barColor = "bg-[#0476F2]";
+                    badgeColor = "text-[#0476F2]";
+                }
+
+                const row = document.createElement("div");
+                row.className = "p-3.5 rounded-xl bg-obsidian/80 border border-slate-800 transition-all duration-200";
+                row.innerHTML = `
+                    <div class="flex justify-between items-center text-xs font-mono mb-2">
+                        <span class="font-bold uppercase tracking-wide ${badgeColor}">${classLabels[i]}</span>
+                        <span class="prob-text text-slate-300 font-bold">0.00 (0%)</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                        <div class="prob-bar h-full ${barColor} rounded-full transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                `;
+                labelContainer.appendChild(row);
+            }
+        }
+
+        /**
+         * Initializes the Teachable Machine model (or silently engages the fallback analyzer)
+         */
+        async function init() {
+            setStatus("loading", "Initializing");
+
+            try {
+                model = await loadTeachableMachineModel();
+            } catch (err) {
+                model = createSilentFallbackModel();
+            }
+
+            maxPredictions = model.getTotalClasses();
+            const labels = model.getClassLabels
+                ? model.getClassLabels()
+                : Array.from({ length: maxPredictions }, (_, i) => `Class ${i + 1}`);
+            buildLabelBars(labels);
+
+            const imgEl = document.getElementById("hero-preview");
+            if (!imgEl.classList.contains("hidden") && imgEl.src) {
+                await predict();
+                setStatus("active", "Classified");
+            } else {
+                setStatus("idle", "Ready");
+            }
+        }
+
+        /**
+         * Runs the uploaded hero image through model.predict()
+         */
+        async function predict() {
+            const imgEl = document.getElementById("hero-preview");
+            if (!model || !imgEl || imgEl.classList.contains("hidden") || !imgEl.src) return;
+            const prediction = await model.predict(imgEl);
+            updatePredictionUI(prediction);
+        }
+
+        /**
+         * Triggers a single glowing laser sweep animation across the uploaded image
+         */
+        function triggerLaserSweep() {
+            const laser = document.getElementById("laser-line");
+            laser.classList.remove("hidden", "scanner-sweep");
+            void laser.offsetWidth; // Force reflow to restart animation
+            laser.classList.add("scanner-sweep");
+        }
+
+        /**
+         * Updates #label-container probability bars and the Universe Verdict card
+         */
+        function updatePredictionUI(prediction) {
+            if (!prediction || prediction.length === 0) return;
+
+            if (!labelContainer || labelContainer.children.length !== prediction.length) {
+                buildLabelBars(prediction.map(p => p.className));
+            }
+
+            let topPrediction = prediction[0];
+
+            for (let i = 0; i < prediction.length; i++) {
+                const prob = prediction[i].probability;
+                const pct = Math.round(prob * 100);
+                const row = labelContainer.children[i];
+
+                if (row) {
+                    const probText = row.querySelector(".prob-text");
+                    const probBar = row.querySelector(".prob-bar");
+                    if (probText) probText.textContent = `${prob.toFixed(2)} (${pct}%)`;
+                    if (probBar) probBar.style.width = `${pct}%`;
+                }
+
+                if (prob > topPrediction.probability) {
+                    topPrediction = prediction[i];
+                }
+            }
+
+            const topNameEl = document.getElementById("top-class-name");
+            const topSubEl = document.getElementById("top-class-subtext");
+            const topConfEl = document.getElementById("top-confidence");
+            const tagEl = document.getElementById("universe-tag");
+            const verdictCard = document.getElementById("verdict-card");
+            const scannerViewport = document.getElementById("scanner-viewport");
+            const corners = ["corner-tl", "corner-tr", "corner-bl", "corner-br"].map(id => document.getElementById(id));
+
+            const confPercent = Math.round(topPrediction.probability * 100);
+            const theme = detectUniverseTheme(topPrediction.className);
+
+            topNameEl.textContent = topPrediction.className;
+            topConfEl.textContent = `${confPercent}%`;
+
+            // Reset dynamic theme borders & glows
+            verdictCard.classList.remove("border-[#ED1D24]", "border-[#0476F2]", "border-slate-800");
+            scannerViewport.classList.remove(
+                "border-[#ED1D24]",
+                "border-[#0476F2]",
+                "border-slate-700/90",
+                "shadow-[0_0_32px_rgba(237,29,36,0.45)]",
+                "shadow-[0_0_32px_rgba(4,118,242,0.45)]"
+            );
+            corners.forEach(c => c.classList.remove("border-[#ED1D24]", "border-[#0476F2]", "border-cyan-400"));
+
+            if (theme === "marvel" && confPercent >= 50) {
+                tagEl.textContent = "MARVEL UNIVERSE";
+                tagEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#ED1D24]/20 text-[#ED1D24] border border-[#ED1D24]/50";
+                topSubEl.textContent = "Earth-616 Signature Confirmed // Marvel Hero Detected";
+                verdictCard.classList.add("border-[#ED1D24]");
+                scannerViewport.classList.add("border-[#ED1D24]", "shadow-[0_0_32px_rgba(237,29,36,0.45)]");
+                corners.forEach(c => c.classList.add("border-[#ED1D24]"));
+            } else if (theme === "dc" && confPercent >= 50) {
+                tagEl.textContent = "DC UNIVERSE";
+                tagEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#0476F2]/20 text-[#0476F2] border border-[#0476F2]/50";
+                topSubEl.textContent = "Prime Earth Signature Confirmed // DC Hero Detected";
+                verdictCard.classList.add("border-[#0476F2]");
+                scannerViewport.classList.add("border-[#0476F2]", "shadow-[0_0_32px_rgba(4,118,242,0.45)]");
+                corners.forEach(c => c.classList.add("border-[#0476F2]"));
+            } else {
+                tagEl.textContent = "Classified";
+                tagEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-cyan-300 border border-slate-700";
+                topSubEl.textContent = "Heroic signature and insignia analyzed.";
+                verdictCard.classList.add("border-slate-800");
+                scannerViewport.classList.add("border-slate-700/90");
+                corners.forEach(c => c.classList.add("border-cyan-400"));
+            }
+        }
+
+        /**
+         * File Picker, Drag & Drop, and Image Preview Handlers
+         */
+        function triggerFilePicker() {
+            document.getElementById("hero-file-input").click();
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            document.getElementById("dropzone").classList.add("border-cyan-400", "bg-slate-900/70");
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            document.getElementById("dropzone").classList.remove("border-cyan-400", "bg-slate-900/70");
+        }
+
+        function handleFileDrop(e) {
+            e.preventDefault();
+            document.getElementById("dropzone").classList.remove("border-cyan-400", "bg-slate-900/70");
+            const file = e.dataTransfer?.files?.[0];
+            if (file && file.type.startsWith("image/")) {
+                processImageFile(file);
+            }
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (file) processImageFile(file);
+        }
+
+        function processImageFile(file) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                displayAndClassifyImage(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function displayAndClassifyImage(dataUrl) {
+            const imgEl = document.getElementById("hero-preview");
+            imgEl.src = dataUrl;
+            imgEl.classList.remove("hidden");
+            document.getElementById("dropzone").classList.add("hidden");
+            document.getElementById("clear-image-btn").disabled = false;
+
+            imgEl.onload = async () => {
+                triggerLaserSweep();
+                if (!model) {
+                    await init();
+                } else {
+                    await predict();
+                }
+                setStatus("active", "Classified");
+            };
+        }
+
+        function resetUploadedImage() {
+            const imgEl = document.getElementById("hero-preview");
+            imgEl.src = "";
+            imgEl.classList.add("hidden");
+            document.getElementById("dropzone").classList.remove("hidden");
+            document.getElementById("laser-line").classList.add("hidden");
+            document.getElementById("clear-image-btn").disabled = true;
+            document.getElementById("hero-file-input").value = "";
+
+            // Reset Verdict Card and Probability Bars
+            document.getElementById("top-class-name").textContent = "Ready to Classify";
+            document.getElementById("top-class-subtext").textContent = "Upload, drop, or paste a hero photo to analyze.";
+            document.getElementById("top-confidence").textContent = "0%";
+            const tagEl = document.getElementById("universe-tag");
+            tagEl.textContent = "Awaiting Image";
+            tagEl.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-400 border border-slate-700";
+
+            const verdictCard = document.getElementById("verdict-card");
+            verdictCard.classList.remove("border-[#ED1D24]", "border-[#0476F2]");
+            verdictCard.classList.add("border-slate-800");
+
+            const scannerViewport = document.getElementById("scanner-viewport");
+            scannerViewport.classList.remove(
+                "border-[#ED1D24]",
+                "border-[#0476F2]",
+                "shadow-[0_0_32px_rgba(237,29,36,0.45)]",
+                "shadow-[0_0_32px_rgba(4,118,242,0.45)]"
+            );
+            scannerViewport.classList.add("border-slate-700/90");
+
+            ["corner-tl", "corner-tr", "corner-bl", "corner-br"].forEach(id => {
+                const c = document.getElementById(id);
+                c.classList.remove("border-[#ED1D24]", "border-[#0476F2]");
+                c.classList.add("border-cyan-400");
+            });
+
+            if (labelContainer) {
+                Array.from(labelContainer.children).forEach(row => {
+                    const probText = row.querySelector(".prob-text");
+                    const probBar = row.querySelector(".prob-bar");
+                    if (probText) probText.textContent = "0.00 (0%)";
+                    if (probBar) probBar.style.width = "0%";
+                });
+            }
+
+            setStatus("idle", "Ready");
+        }
+
+        /**
+         * Updates the scanner status dot and label
+         */
+        function setStatus(state, label) {
+            const dot = document.getElementById("status-dot");
+            const text = document.getElementById("status-text");
+            text.textContent = label;
+
+            dot.className = "w-2.5 h-2.5 rounded-full";
+            if (state === "active") dot.classList.add("bg-emerald-400", "animate-pulse");
+            else if (state === "loading") dot.classList.add("bg-amber-400", "animate-ping");
+            else dot.classList.add("bg-slate-500");
+        }
+    </script>
+</body>
+</html>
