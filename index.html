@@ -8,14 +8,6 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     
-    <!-- Google Fonts: Chakra Petch & Bangers (Comic/Tech Display), Inter (UI), JetBrains Mono (HUD Telemetry) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-
-    <!-- TensorFlow.js & Teachable Machine Image Libraries -->
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
     <!-- Google Fonts: Bangers (Comic Display), Space Grotesk (UI), JetBrains Mono (HUD Telemetry) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -75,7 +67,7 @@
 
     <!-- Top Navigation / Comic HUD Header -->
     <header class="border-b border-slate-800/90 bg-obsidian/90 backdrop-blur-md sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center gap-3.5">
                 <!-- Split Marvel/DC Emblem SVG -->
                 <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#ED1D24] via-purple-700 to-[#0476F2] p-[2px] shadow-lg shadow-red-950/40 shrink-0">
@@ -94,6 +86,20 @@
                         <span class="text-[#ED1D24]">MARVEL</span> VS. <span class="text-[#0476F2]">DC</span> HERO IDENTIFIER
                     </p>
                 </div>
+            </div>
+
+            <!-- Model Source Badge & Local Model Loader Trigger -->
+            <div class="flex items-center gap-2.5">
+                <span id="model-source-badge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono text-slate-300">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    <span id="model-source-label">Initializing Model...</span>
+                </span>
+                <button type="button" onclick="toggleModelModal(true)" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400/60 text-xs font-mono uppercase tracking-wider text-slate-200 transition flex items-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+                    </svg>
+                    <span>Model Config</span>
+                </button>
             </div>
         </div>
     </header>
@@ -209,7 +215,7 @@
                         </div>
                     </div>
 
-                    <!-- #label-container required by Teachable Machine snippet -->
+                    <!-- #label-container populated dynamically by Teachable Machine predictions -->
                     <div id="label-container" class="space-y-4">
                         <div class="p-3.5 rounded-xl bg-obsidian/70 border border-slate-800/80">
                             <div class="flex justify-between items-center text-xs font-mono mb-2">
@@ -237,18 +243,74 @@
         </div>
     </main>
 
-    <!-- Hidden offscreen canvas used by the silent fallback feature analyzer -->
+    <!-- MODEL CONFIGURATION MODAL (Supports URL or tmImage.loadFromFiles) -->
+    <div id="model-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-panel border-2 border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
+                <h3 class="font-hero text-xl tracking-wider uppercase text-white">Teachable Machine Model Source</h3>
+                <button type="button" onclick="toggleModelModal(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Option 1: Load from Teachable Machine URL -->
+            <div class="mb-5">
+                <label for="model-url-input" class="block text-xs font-mono uppercase tracking-wider text-slate-300 mb-2">
+                    1. Model URL (Default: <code class="text-cyan-400">./my_model/</code> or Shareable Cloud Link)
+                </label>
+                <div class="flex gap-2">
+                    <input id="model-url-input" type="text" value="./my_model/" placeholder="https://teachablemachine.withgoogle.com/models/.../" class="flex-1 px-3.5 py-2.5 rounded-xl bg-obsidian border border-slate-700 focus:border-cyan-400 focus:outline-none text-sm font-mono text-white" />
+                    <button type="button" onclick="applyCustomModelURL()" class="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition cursor-pointer">
+                        Load URL
+                    </button>
+                </div>
+            </div>
+
+            <!-- Option 2: Load Local Exported Model Files (tmImage.loadFromFiles) -->
+            <div class="p-4 rounded-xl bg-obsidian border border-slate-800">
+                <p class="text-xs font-mono uppercase tracking-wider text-slate-300 mb-2">
+                    2. Or Load Local Model Files (<code class="text-cyan-400">tmImage.loadFromFiles</code>)
+                </p>
+                <p class="text-xs text-slate-400 mb-3">
+                    Select your exported <strong class="text-slate-200">model.json</strong>, <strong class="text-slate-200">weights.bin</strong>, and <strong class="text-slate-200">metadata.json</strong> files directly from disk:
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
+                    <label class="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-400 text-xs font-mono text-slate-300 cursor-pointer truncate">
+                        <span id="json-file-label">model.json</span>
+                        <input id="upload-model-json" type="file" accept=".json" class="hidden" onchange="updateFileLabel('upload-model-json', 'json-file-label')" />
+                    </label>
+                    <label class="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-400 text-xs font-mono text-slate-300 cursor-pointer truncate">
+                        <span id="weights-file-label">weights.bin</span>
+                        <input id="upload-model-weights" type="file" accept=".bin" class="hidden" onchange="updateFileLabel('upload-model-weights', 'weights-file-label')" />
+                    </label>
+                    <label class="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-400 text-xs font-mono text-slate-300 cursor-pointer truncate">
+                        <span id="metadata-file-label">metadata.json</span>
+                        <input id="upload-model-metadata" type="file" accept=".json" class="hidden" onchange="updateFileLabel('upload-model-metadata', 'metadata-file-label')" />
+                    </label>
+                </div>
+                <button type="button" onclick="loadModelFromLocalFiles()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#ED1D24] to-[#0476F2] hover:brightness-110 text-white font-hero tracking-wider uppercase text-sm transition cursor-pointer">
+                    Load Local Model Files
+                </button>
+            </div>
+
+            <p id="modal-feedback" class="mt-3 text-xs font-mono text-center text-slate-400"></p>
+        </div>
+    </div>
+
+    <!-- Hidden offscreen canvas used by the graceful fallback feature analyzer -->
     <canvas id="feature-analysis-canvas" width="64" height="64" class="hidden"></canvas>
 
     <!-- Teachable Machine & Image Scanner Application Logic -->
     <script type="text/javascript">
         // Default link to model provided by Teachable Machine export panel
-        const URL = "./my_model/";
+        let URL = "./my_model/";
 
         let model, labelContainer, maxPredictions;
 
         /**
-         * On page load: bind Ctrl+V clipboard image paste and silently initialize the classifier.
+         * On page load: bind Ctrl+V clipboard image paste and initialize the classifier.
          */
         window.addEventListener("DOMContentLoaded", async () => {
             // Support pasting images directly from clipboard (Ctrl+V / Cmd+V)
@@ -266,7 +328,7 @@
                 }
             });
 
-            // Initialize Teachable Machine model silently on load
+            // Initialize Teachable Machine model on load
             await init();
         });
 
@@ -275,8 +337,16 @@
          */
         function detectUniverseTheme(className) {
             const lower = (className || "").toLowerCase();
-            const marvelKeywords = ["marvel", "iron", "spider", "captain", "thor", "hulk", "avenger", "widow", "panther", "wolverine", "deadpool", "strange", "scarlet", "loki"];
-            const dcKeywords = ["dc", "bat", "super", "wonder", "flash", "aqua", "cyborg", "joker", "harley", "justice", "lantern", "robin", "shazam"];
+            const marvelKeywords = [
+                "marvel", "iron", "spider", "captain", "thor", "hulk",
+                "avenger", "widow", "panther", "wolverine", "deadpool",
+                "strange", "scarlet", "loki", "ant-man", "groot", "rocket"
+            ];
+            const dcKeywords = [
+                "dc", "bat", "super", "wonder", "flash", "aqua",
+                "cyborg", "joker", "harley", "justice", "lantern",
+                "robin", "shazam", "lex", "nightwing", "arrow"
+            ];
 
             if (marvelKeywords.some(k => lower.includes(k))) return "marvel";
             if (dcKeywords.some(k => lower.includes(k))) return "dc";
@@ -284,19 +354,20 @@
         }
 
         /**
-         * Silently attempts to load the Teachable Machine model from ./my_model/.
+         * Attempts to load the Teachable Machine model from the configured URL.
          */
-        async function loadTeachableMachineModel() {
+        async function loadTeachableMachineModel(baseUrl) {
             if (typeof window.tmImage === "undefined") {
                 throw new Error("Teachable Machine library unavailable");
             }
-            const modelURL = URL + "model.json";
-            const metadataURL = URL + "metadata.json";
+            const normalizedUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+            const modelURL = normalizedUrl + "model.json";
+            const metadataURL = normalizedUrl + "metadata.json";
             return await tmImage.load(modelURL, metadataURL);
         }
 
         /**
-         * Silent Fallback Visual Feature Analyzer:
+         * Graceful Fallback Visual Feature Analyzer:
          * Evaluates Marvel red/gold vs. DC blue/dark visual signatures when ./my_model/ is absent.
          */
         function createSilentFallbackModel() {
@@ -391,15 +462,17 @@
         }
 
         /**
-         * Initializes the Teachable Machine model (or silently engages the fallback analyzer)
+         * Initializes the Teachable Machine model (or engages the graceful fallback analyzer)
          */
         async function init() {
             setStatus("loading", "Initializing");
 
             try {
-                model = await loadTeachableMachineModel();
+                model = await loadTeachableMachineModel(URL);
+                updateModelBadge("TM Model Active");
             } catch (err) {
                 model = createSilentFallbackModel();
+                updateModelBadge("Demo Analyzer");
             }
 
             maxPredictions = model.getTotalClasses();
@@ -618,6 +691,87 @@
             }
 
             setStatus("idle", "Ready");
+        }
+
+        /**
+         * Model Configuration Modal Helpers
+         */
+        function toggleModelModal(show) {
+            const modal = document.getElementById("model-modal");
+            document.getElementById("modal-feedback").textContent = "";
+            if (show) modal.classList.remove("hidden");
+            else modal.classList.add("hidden");
+        }
+
+        function updateFileLabel(inputId, labelId) {
+            const file = document.getElementById(inputId).files[0];
+            if (file) {
+                document.getElementById(labelId).textContent = file.name;
+            }
+        }
+
+        async function applyCustomModelURL() {
+            const inputVal = document.getElementById("model-url-input").value.trim();
+            const feedback = document.getElementById("modal-feedback");
+            if (!inputVal) {
+                feedback.textContent = "Please enter a valid Teachable Machine model URL.";
+                return;
+            }
+            URL = inputVal;
+            feedback.textContent = "Loading model from URL...";
+            try {
+                model = await loadTeachableMachineModel(URL);
+                maxPredictions = model.getTotalClasses();
+                const labels = model.getClassLabels
+                    ? model.getClassLabels()
+                    : Array.from({ length: maxPredictions }, (_, i) => `Class ${i + 1}`);
+                buildLabelBars(labels);
+                updateModelBadge("Custom URL Loaded");
+                feedback.textContent = "Model loaded successfully!";
+                const imgEl = document.getElementById("hero-preview");
+                if (!imgEl.classList.contains("hidden") && imgEl.src) {
+                    await predict();
+                }
+                setTimeout(() => toggleModelModal(false), 600);
+            } catch (err) {
+                feedback.textContent = "Could not load model.json from that URL. Check path or CORS.";
+            }
+        }
+
+        async function loadModelFromLocalFiles() {
+            const jsonFile = document.getElementById("upload-model-json").files[0];
+            const weightsFile = document.getElementById("upload-model-weights").files[0];
+            const metadataFile = document.getElementById("upload-model-metadata").files[0];
+            const feedback = document.getElementById("modal-feedback");
+
+            if (!jsonFile || !weightsFile || !metadataFile) {
+                feedback.textContent = "Please select all three files: model.json, weights.bin, and metadata.json.";
+                return;
+            }
+
+            feedback.textContent = "Loading local model files...";
+            try {
+                model = await tmImage.loadFromFiles(jsonFile, weightsFile, metadataFile);
+                maxPredictions = model.getTotalClasses();
+                const labels = model.getClassLabels
+                    ? model.getClassLabels()
+                    : Array.from({ length: maxPredictions }, (_, i) => `Class ${i + 1}`);
+                buildLabelBars(labels);
+                updateModelBadge("Local Files Loaded");
+                feedback.textContent = "Local Teachable Machine model active!";
+                const imgEl = document.getElementById("hero-preview");
+                if (!imgEl.classList.contains("hidden") && imgEl.src) {
+                    await predict();
+                }
+                setTimeout(() => toggleModelModal(false), 600);
+            } catch (err) {
+                feedback.textContent = "Error loading local files. Ensure they are valid Teachable Machine exports.";
+            }
+        }
+
+        function updateModelBadge(label) {
+            const badgeLabel = document.getElementById("model-source-label");
+            if (badgeLabel) badgeLabel.textContent = label;
         }
 
         /**
